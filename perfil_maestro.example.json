@@ -1,0 +1,41 @@
+{
+  "candidato": {
+    "nombre": "Nombre Apellido",
+    "carrera": "Ingeniería de Software",
+    "estadoAcademico": "Egresado",
+    "ubicacion": "Lima, Perú",
+    "modalidadesAceptadas": ["Remoto", "Híbrido", "Presencial"],
+    "tiposContratoAceptados": [
+      "Prácticas Profesionales",
+      "Junior / Trainee",
+      "Freelance por Proyecto"
+    ],
+    "links": {
+      "linkedin": "https://www.linkedin.com/in/tu-usuario",
+      "github": "https://github.com/tu-usuario"
+    }
+  },
+  "stackTecnico": {
+    "principal": ["Java", "Spring Boot", "SQL", "PostgreSQL", "APIs REST", "Git"],
+    "testingQA": ["JUnit", "Mockito", "Playwright", "Postman"],
+    "pythonIA": ["Python", "FastAPI", "Integración LLMs"],
+    "frontendWeb": ["HTML5", "CSS3", "JavaScript"]
+  },
+  "filtrosDescarte": {
+    "maxExperienciaExigidaAnios": 2,
+    "excluirRequiereEgresadoOBachiller": false,
+    "excluirPalabrasClave": [
+      "Senior",
+      "Lead",
+      "5+ años",
+      "4+ años"
+    ]
+  },
+  "cvsDisponibles": {
+    "java_backend": {
+      "pdf": "perfil_candidato/cv/cv_ejemplo.pdf",
+      "html": "perfil_candidato/cv/cv_ejemplo.html",
+      "idealPara": ["Practicante Java", "Backend Developer Junior"]
+    }
+  }
+}

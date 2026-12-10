@@ -1,0 +1,20 @@
+# Datos personales y archivos generados en ejecución
+perfil_maestro.json
+postulaciones_tracker.json
+vacantes_hoy.md
+vacantes_hoy.json
+vacantes_hoy.html
+output_postulaciones/
+
+# CVs reales, certificados y fotos privadas
+perfil_candidato/cv/*.pdf
+perfil_candidato/cv/cv_*.html
+!perfil_candidato/cv/cv_ejemplo.html
+perfil_candidato/certificados/
+perfil_candidato/retratos_profesionales/
+
+# Python / entorno
+__pycache__/
+*.pyc
+.venv/
+.env
