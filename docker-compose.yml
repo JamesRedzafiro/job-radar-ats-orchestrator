@@ -1,0 +1,9 @@
+services:
+  job-radar-web:
+    build: .
+    container_name: job-radar-web
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./output_postulaciones:/app/output_postulaciones
+    restart: unless-stopped

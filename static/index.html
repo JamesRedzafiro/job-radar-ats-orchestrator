@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Radar — Configuración de Perfil Profesional</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1b365d;
+      --accent: #2563eb;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--card);
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+    }
+    h1 { margin: 0 0 6px; color: var(--primary); font-size: 1.5rem; }
+    .subtitle { margin: 0 0 22px; color: var(--muted); font-size: 0.95rem; }
+    fieldset {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    legend { font-weight: 700; color: var(--primary); padding: 0 8px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .field label { font-size: 0.88rem; font-weight: 600; }
+    input[type="text"], input[type="number"], input[type="email"], input[type="tel"], input[type="url"], select, textarea {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+      width: 100%;
+    }
+    .options { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 6px; }
+    .options label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.92rem; cursor: pointer; }
+    .hidden { display: none; }
+    .portfolio-row {
+      display: grid;
+      grid-template-columns: 160px 1fr auto;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--border); padding: 7px 12px; font-size: 0.85rem; }
+    .btn-danger { background: #fee2e2; color: #991b1b; padding: 7px 10px; font-size: 0.85rem; }
+    #status {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      display: none;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+    }
+    .ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    #reportLink { display: inline-block; margin-top: 10px; color: var(--accent); font-weight: 600; }
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #93c5fd;
+      border-top-color: #1d4ed8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress-log { margin-top: 6px; font-size: 0.85rem; color: #374151; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px;">
+      <h1 style="margin:0;">Configuración de Perfil y Filtros</h1>
+      <a href="/vacantes" style="color:var(--accent);font-size:0.9rem;font-weight:600;text-decoration:none;">← Ver resultados</a>
+    </div>
+    <p class="subtitle">Configura tu perfil profesional (se guarda automáticamente en tu navegador con <code>localStorage</code>).</p>
+
+    <form id="perfilForm">
+      <fieldset>
+        <legend>1. Datos Personales (para perfil y CV)</legend>
+        <div class="grid">
+          <div class="field">
+            <label for="nombre">Nombre completo</label>
+            <input type="text" id="nombre" required placeholder="Ej. Ana Torres Quispe" />
+          </div>
+          <div class="field">
+            <label for="edad">Edad</label>
+            <input type="number" id="edad" min="16" max="80" placeholder="Ej. 23" />
+          </div>
+          <div class="field">
+            <label for="distrito">Distrito / Ciudad</label>
+            <input type="text" id="distrito" value="Lima" required placeholder="Ej. Miraflores, Surco, Arequipa..." />
+          </div>
+          <div class="field">
+            <label for="carrera">Carrera / Especialidad</label>
+            <input type="text" id="carrera" required placeholder="Ej. Administración, Enfermería, Contabilidad, Diseño..." />
+          </div>
+          <div class="field">
+            <label for="correo">Correo electrónico</label>
+            <input type="email" id="correo" placeholder="nombre.apellido@correo.com" />
+          </div>
+          <div class="field">
+            <label for="telefono">Teléfono</label>
+            <input type="tel" id="telefono" placeholder="+51 999 999 999" />
+          </div>
+          <div class="field">
+            <label for="linkedin">LinkedIn (opcional)</label>
+            <input type="url" id="linkedin" placeholder="https://linkedin.com/in/tu-perfil" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Estado académico</label>
+          <div class="options">
+            <label><input type="radio" name="estadoAcademico" value="Estudiante" /> Estudiante</label>
+            <label><input type="radio" name="estadoAcademico" value="Egresado" checked /> Egresado</label>
+            <label><input type="radio" name="estadoAcademico" value="Bachiller / Titulado" /> Bachiller / Titulado</label>
+          </div>
+        </div>
+
+        <div class="field hidden" id="cicloGroup">
+          <label for="cicloActual">Ciclo actual</label>
+          <select id="cicloActual">
+            <option value="">Selecciona tu ciclo...</option>
+            <option value="5.º ciclo">5.º ciclo</option>
+            <option value="6.º ciclo">6.º ciclo</option>
+            <option value="7.º ciclo">7.º ciclo</option>
+            <option value="8.º ciclo">8.º ciclo</option>
+            <option value="9.º ciclo">9.º ciclo</option>
+            <option value="10.º ciclo">10.º ciclo</option>
+            <option value="11.º ciclo">11.º ciclo</option>
+            <option value="12.º ciclo">12.º ciclo</option>
+            <option value="Otro ciclo">Otro ciclo</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Portafolio o enlaces externos (opcional)</label>
+          <div>
+            <button type="button" id="btnAddPortfolio" class="btn-outline">+ Agregar portafolio / enlace externo</button>
+          </div>
+          <div id="portfolioList"></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>2. Tipo de Empleo, Sector y Modalidad</legend>
+        <div class="field">
+          <label>Nivel / Tipo de empleo</label>
+          <div class="options">
+            <label><input type="checkbox" name="tiposContrato" value="Prácticas Preprofesionales" /> Prácticas Preprofesionales</label>
+            <label><input type="checkbox" name="tiposContrato" value="Prácticas Profesionales" checked /> Prácticas Profesionales</label>
+            <label><input type="checkbox" name="tiposContrato" value="Junior / Trainee" checked /> Junior / Trainee</label>
+            <label><input type="checkbox" name="tiposContrato" value="Semi Senior" /> Semi Senior</label>
+            <label><input type="checkbox" name="tiposContrato" value="Senior" /> Senior</label>
+            <label><input type="checkbox" name="tiposContrato" value="Lead" /> Lead</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Sector</label>
+          <div class="options">
+            <label><input type="checkbox" name="sectores" value="Privado" checked /> Sector Privado</label>
+            <label><input type="checkbox" name="sectores" value="Estado" /> Estado / Sector Público</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Modalidad</label>
+          <div class="options">
+            <label><input type="checkbox" name="modalidades" value="Remoto" checked /> Remoto</label>
+            <label><input type="checkbox" name="modalidades" value="Híbrido" checked /> Híbrido</label>
+            <label><input type="checkbox" name="modalidades" value="Presencial" checked /> Presencial</label>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>3. Habilidades y Filtros de Descarte</legend>
+        <div class="field">
+          <label for="habilidades">Habilidades o competencias clave (separadas por coma)</label>
+          <textarea id="habilidades" rows="2" placeholder="Ej. Excel avanzado, Gestión de proyectos, Atención al paciente, SAP, Power BI, Facturación..."></textarea>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label for="maxExperienciaAnios">Experiencia máxima exigida (años)</label>
+            <input type="number" id="maxExperienciaAnios" value="2" min="0" max="20" />
+          </div>
+          <div class="field">
+            <label for="excluirPalabras">Palabras a excluir (separadas por coma)</label>
+            <input type="text" id="excluirPalabras" value="Gerente, Jefe, Senior, Lead, 5+ años" placeholder="Ej. Gerente, Jefe, Senior, 5+ años" />
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" id="btnSave" class="btn-primary">Guardar Perfil</button>
+        <button type="button" id="btnScan" class="btn-secondary">Buscar Vacantes</button>
+      </div>
+    </form>
+
+    <div id="status"></div>
+    <a id="reportLink" href="/vacantes" target="_blank" class="hidden">Abrir reporte de vacantes encontradas →</a>
+  </div>
+
+  <script>
+    const PROFILE_STORAGE_KEY = "job_radar_perfil_v1";
+    const statusBox = document.getElementById("status");
+    const reportLink = document.getElementById("reportLink");
+    const cicloGroup = document.getElementById("cicloGroup");
+    const portfolioList = document.getElementById("portfolioList");
+
+    const checkedValues = (name) =>
+      Array.from(document.querySelectorAll(`input[name="${name}"]:checked`)).map((el) => el.value);
+    const splitCsv = (val) =>
+      val.split(",").map((s) => s.trim()).filter(Boolean);
+
+    function showStatus(msg, ok = true) {
+      statusBox.textContent = msg;
+      statusBox.className = ok ? "ok" : "err";
+      statusBox.style.display = "block";
+    }
+
+    function addPortfolioRow(tipo = "Portafolio", url = "") {
+      const row = document.createElement("div");
+      row.className = "portfolio-row";
+      row.innerHTML = `
+        <select class="pf-tipo">
+          <option value="Portafolio">Portafolio Web</option>
+          <option value="Figma">Figma</option>
+          <option value="Behance">Behance</option>
+          <option value="Drive">Google Drive</option>
+          <option value="GitHub">GitHub</option>
+          <option value="Otro">Otro enlace</option>
+        </select>
+        <input type="url" class="pf-url" placeholder="https://..." />
+        <button type="button" class="btn-danger">Quitar</button>
+      `;
+      row.querySelector(".pf-tipo").value = tipo;
+      row.querySelector(".pf-url").value = url;
+      row.querySelector(".btn-danger").addEventListener("click", () => row.remove());
+      portfolioList.appendChild(row);
+    }
+
+    function syncCicloVisibility() {
+      const isStudent = document.querySelector('input[name="estadoAcademico"]:checked')?.value === "Estudiante";
+      cicloGroup.classList.toggle("hidden", !isStudent);
+    }
+
+    function restoreProfileFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (p.nombre) document.getElementById("nombre").value = p.nombre;
+        if (p.edad) document.getElementById("edad").value = p.edad;
+        if (p.distrito) document.getElementById("distrito").value = p.distrito;
+        if (p.carrera) document.getElementById("carrera").value = p.carrera;
+        if (p.correo) document.getElementById("correo").value = p.correo;
+        if (p.telefono) document.getElementById("telefono").value = p.telefono;
+        if (p.linkedin) document.getElementById("linkedin").value = p.linkedin;
+        if (p.estadoAcademico) {
+          const r = document.querySelector(`input[name="estadoAcademico"][value="${p.estadoAcademico}"]`);
+          if (r) r.checked = true;
+        }
+        if (p.cicloActual) document.getElementById("cicloActual").value = p.cicloActual;
+        syncCicloVisibility();
+
+        ["tiposContrato", "sectores", "modalidades"].forEach((name) => {
+          if (Array.isArray(p[name])) {
+            document.querySelectorAll(`input[name="${name}"]`).forEach((cb) => {
+              cb.checked = p[name].includes(cb.value);
+            });
+          }
+        });
+        if (Array.isArray(p.habilidades)) document.getElementById("habilidades").value = p.habilidades.join(", ");
+        if (p.maxExperienciaAnios !== undefined) document.getElementById("maxExperienciaAnios").value = p.maxExperienciaAnios;
+        if (Array.isArray(p.excluirPalabras)) document.getElementById("excluirPalabras").value = p.excluirPalabras.join(", ");
+        if (Array.isArray(p.portafolios)) {
+          portfolioList.innerHTML = "";
+          p.portafolios.forEach((pf) => addPortfolioRow(pf.tipo, pf.url));
+        }
+      } catch (_) {}
+    }
+
+    document.querySelectorAll('input[name="estadoAcademico"]').forEach((radio) => {
+      radio.addEventListener("change", syncCicloVisibility);
+    });
+
+    document.getElementById("btnAddPortfolio").addEventListener("click", () => addPortfolioRow());
+    restoreProfileFromLocalStorage();
+
+    document.getElementById("perfilForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const estado = document.querySelector('input[name="estadoAcademico"]:checked')?.value || "Egresado";
+        const portafolios = Array.from(portfolioList.querySelectorAll(".portfolio-row"))
+          .map((row) => ({
+            tipo: row.querySelector(".pf-tipo").value,
+            url: row.querySelector(".pf-url").value.trim(),
+          }))
+          .filter((item) => item.url);
+
+        const payload = {
+          nombre: document.getElementById("nombre").value.trim(),
+          edad: document.getElementById("edad").value ? Number(document.getElementById("edad").value) : null,
+          distrito: document.getElementById("distrito").value.trim(),
+          carrera: document.getElementById("carrera").value.trim(),
+          estadoAcademico: estado,
+          cicloActual: estado === "Estudiante" ? document.getElementById("cicloActual").value : null,
+          correo: document.getElementById("correo").value.trim(),
+          telefono: document.getElementById("telefono").value.trim(),
+          linkedin: document.getElementById("linkedin").value.trim(),
+          portafolios,
+          tiposContrato: checkedValues("tiposContrato"),
+          sectores: checkedValues("sectores"),
+          modalidades: checkedValues("modalidades"),
+          habilidades: splitCsv(document.getElementById("habilidades").value),
+          maxExperienciaAnios: Number(document.getElementById("maxExperienciaAnios").value || 2),
+          excluirPalabras: splitCsv(document.getElementById("excluirPalabras").value),
+        };
+
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(payload));
+        const res = await fetch("/api/perfil", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const raw = await res.text();
+        if (!res.ok) {
+          showStatus(`El servidor respondió HTTP ${res.status}. Asegúrate de abrir la web desde FastAPI (http://127.0.0.1:8000) y no desde Live Server.`, false);
+          return;
+        }
+        const data = raw ? JSON.parse(raw) : {};
+        if (data.ok) showStatus(`Perfil guardado correctamente en ${data.archivo}.`, true);
+        else showStatus("Error al guardar el perfil.", false);
+      } catch (err) {
+        showStatus(`No se pudo conectar con el servidor: ${err.message}`, false);
+      }
+    });
+
+    document.getElementById("btnScan").addEventListener("click", () => {
+      const btn = document.getElementById("btnScan");
+      btn.disabled = true;
+      reportLink.classList.add("hidden");
+      statusBox.className = "ok";
+      statusBox.style.display = "block";
+      statusBox.innerHTML = `<span class="spinner"></span><strong>Iniciando búsqueda...</strong><div class="progress-log" id="progressLog"></div>`;
+      const logEl = document.getElementById("progressLog");
+
+      const es = new EventSource("/api/scan/stream");
+
+      es.addEventListener("progress", (e) => {
+        const data = JSON.parse(e.data);
+        const line = document.createElement("div");
+        line.textContent = `• ${data.message}`;
+        logEl.appendChild(line);
+      });
+
+      es.addEventListener("done", (e) => {
+        const data = JSON.parse(e.data);
+        es.close();
+        btn.disabled = false;
+        showStatus(
+          `¡Escaneo completado! Se encontraron ${data.totalQualified} vacantes compatibles (de ${data.totalRawFetched} analizadas).`,
+          true
+        );
+        if (data.hasReport) reportLink.classList.remove("hidden");
+      });
+
+      es.addEventListener("error_msg", (e) => {
+        const data = JSON.parse(e.data);
+        es.close();
+        btn.disabled = false;
+        showStatus(data.message || "No se pudo completar el escaneo.", false);
+      });
+
+      es.onerror = () => {
+        es.close();
+        btn.disabled = false;
+        showStatus("Se perdió la conexión con el servidor durante la búsqueda.", false);
+      };
+    });
+  </script>
+</body>
+</html>

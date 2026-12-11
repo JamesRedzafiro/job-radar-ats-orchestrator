@@ -327,7 +327,6 @@ SOFTWARE_GENERAL_PATTERNS = [
 
 
 def score_and_classify(job: dict, profile: dict, include_egresado: bool = False) -> tuple:
-    # No incluir 'query' ni boilerplate genérico para evitar falsos positivos
     title_low = job.get("title", "").lower()
     snippet_low = job.get("description_snippet", "").lower()
     comp_low = job.get("company", "").lower()
@@ -337,153 +336,93 @@ def score_and_classify(job: dict, profile: dict, include_egresado: bool = False)
     if any(bad_loc in loc_low for bad_loc in ("estados unidos", "united states", "españa", "spain", "india")):
         return 0, None, "Fuera de Perú / LatAm Remoto"
 
-    # Hard exclusions (Senior / Lead / Architect / +4 years)
-    hard_excludes = [
-        r"\bsenior\b", r"\bsr\.?\b", r"\blead\b", r"\bprincipal\b",
-        r"\barquitecto\b", r"\barchitect\b", r"\bmanager\b", r"\bjefe\b",
-        r"\b[4-9]\+?\s*a[ñn]os\b",
-    ]
-    for pat in hard_excludes:
-        if re.search(pat, title_low):
-            return 0, None, "Descartada por nivel Senior/Liderazgo"
+    cand = profile.get("candidato") or {}
+    filtros = profile.get("filtrosDescarte") or {}
+    stack = profile.get("stackTecnico") or {}
+    cvs = profile.get("cvsDisponibles") or {"general": {}}
+    default_cv = next(iter(cvs.keys()), "general")
 
-    # Temporary exclusion: offers requiring Egresado / Bachiller / Titulado / Prácticas Profesionales only
-    exclude_grad = bool((profile.get("filtrosDescarte") or {}).get("excluirRequiereEgresadoOBachiller", False))
+    # 1. Exclusiones configuradas por el usuario
+    excluir_palabras = [p.strip().lower() for p in (filtros.get("excluirPalabrasClave") or []) if p.strip()]
+    for bad_kw in excluir_palabras:
+        if bad_kw in title_low:
+            return 0, None, f"Descartada por exclusión: {bad_kw}"
+
+    # 2. Filtro de egresado/bachiller si el usuario es estudiante
+    exclude_grad = bool(filtros.get("excluirRequiereEgresadoOBachiller", False))
     if exclude_grad and not include_egresado:
         title_allows_student = bool(
-            re.search(
-                r"\b(pre[\s/-]?profesional|pre\s+y\s+profesional|estudiante|[uú]ltimos\s+ciclos)\b",
-                title_low,
-            )
+            re.search(r"\b(pre[\s/-]?profesional|pre\s+y\s+profesional|estudiante|[uú]ltimos\s+ciclos)\b", title_low)
         )
         requires_grad_title = bool(
-            re.search(
-                r"\b(practicante\s+profesional|pr[aá]cticas\s+profesionales|bachiller|titulado|egresado)\b",
-                title_low,
-            )
+            re.search(r"\b(practicante\s+profesional|pr[aá]cticas\s+profesionales|bachiller|titulado|egresado)\b", title_low)
         )
         if requires_grad_title and not title_allows_student:
-            return 0, None, "Descartada: exige Egresado/Bachiller obligatorio"
+            return 0, None, "Descartada: exige Egresado/Bachiller"
 
-        req_clause_m = re.search(r"se requiere:\s*(.{0,120})", snippet_low)
-        req_clause = req_clause_m.group(1) if req_clause_m else snippet_low
-        clause_allows_student = any(
-            s in req_clause
-            for s in ("estudiante", "preprofesional", "pre-profesional", "pre profesional", "en curso", "ciclo")
-        )
-        requires_grad_snippet = (
-            ("egresado" in req_clause and not clause_allows_student)
-            or ("vacantes profesional" in snippet_low and "preprofesional" not in snippet_low and "pre y profesional" not in snippet_low)
-            or (bool(re.search(r"\b(bachiller|titulado)\b", req_clause)) and not clause_allows_student)
-        )
-        if requires_grad_snippet and not title_allows_student:
-            return 0, None, "Descartada: exige Egresado/Bachiller obligatorio"
+    # 3. Filtro de sector (Privado / Estado)
+    is_public = any(pk in text for pk in PUBLIC_SECTOR_HINTS)
+    sectores = [s.lower() for s in (cand.get("sectoresAceptados") or [])]
+    if sectores:
+        wants_public = any("estado" in s or "público" in s or "publico" in s for s in sectores)
+        wants_private = any("privado" in s for s in sectores)
+        if is_public and not wants_public:
+            return 0, None, "Descartada: Sector Público no seleccionado"
+        if not is_public and not wants_private:
+            return 0, None, "Descartada: Sector Privado no seleccionado"
 
-    # Excluir inglés avanzado / alto y soporte de hardware / reparación de PCs
-    english_excludes = [
-        r"\bingl[eé]s\s+(?:avanzado|alto|fluido|nativo|biling[üu]e|c1|c2|b2)\b",
-        r"\badvanced\s+english\b",
-        r"\benglish\s+(?:advanced|fluent|c1|c2|b2)\b",
-        r"\bfluent\s+(?:in\s+)?english\b",
-        r"\bbiling[üu]e\b",
-        r"\bbilingual\b",
-    ]
-    for pat in english_excludes:
-        if re.search(pat, text):
-            return 0, None, "Descartada por exigir inglés avanzado"
+    # 4. Coincidencia dinámica con carrera y habilidades del perfil
+    carrera_raw = (cand.get("carrera") or "").strip().lower()
+    stopwords = {"de", "la", "el", "en", "y", "del", "los", "las", "para", "con", "ingenieria", "ingeniería", "ciencias"}
+    carrera_tokens = [w for w in re.findall(r"[a-záéíóúñ]{4,}", carrera_raw) if w not in stopwords]
 
-    hardware_excludes = [
-        r"\bmantenimiento\s+(?:de\s+)?(?:computador|pc|equipo|hardware|impresora)",
-        r"\breparaci[oó]n\s+(?:de\s+)?(?:computador|pc|equipo|hardware|laptop)",
-        r"\bhardware\b",
-        r"\bantivirus\b",
-        r"\bformateo\b",
-        r"\bensamblaje\b",
-        r"\bsoporte\s+t[eé]cnico\b",
-        r"\bmesa\s+de\s+ayuda\b",
-        r"\bhelp\s*desk\b",
-    ]
-    for pat in hardware_excludes:
-        if re.search(pat, text):
-            return 0, None, "Descartada por hardware / mantenimiento de PC"
+    all_skills = []
+    for v in stack.values():
+        if isinstance(v, list):
+            all_skills.extend([str(s).strip().lower() for s in v if str(s).strip()])
+    all_skills = sorted(set(all_skills))
 
-    # Discard unrelated non-tech internships that sometimes appear in broad listings
-    non_tech_title_pats = [
-        r"\bcontabilidad\b", r"\bsecretariado\b", r"\bcr[eé]ditos\b", r"\basesor\s+de\s+negocios\b",
-        r"\bderecho\b", r"\bpsicolog[ií]a\b", r"\benfermer[ií]a\b", r"\bdise[ñn]o\s+gr[aá]fico\b",
-        r"\bssoma\b", r"\bauditor[ií]a\s+interna\b", r"\bauditor[ií]a\b", r"\bcostos\b",
-        r"\blandscape\s+salud\b", r"\bprocesos\s+de\s+afiliados\b", r"\bcompras\b",
-        r"\bcomercial\b", r"\bventas\b", r"\bmarketing\b", r"\brrhh\b", r"\brecursos\s+humanos\b",
-        r"\blog[ií]stica\b", r"\btextil\b", r"\bproducci[oó]n\b",
-    ]
-    strong_tech_in_title = bool(
-        re.search(
-            r"\b(software|sistemas?|ti|inform[aá]tic[ao]|datos|qa|testing|program\w*|desarroll\w*|java|python|ia|ciberseguridad|infraestructura|backend|fullstack)\b",
-            title_low,
-        )
-    )
-    if any(re.search(p, title_low) for p in non_tech_title_pats) and not strong_tech_in_title:
-        return 0, None, "Fuera de área TI/Software"
+    career_hits = [w for w in carrera_tokens if w in text]
+    skill_hits = [s for s in all_skills if s in text]
 
-    java_hits = _word_hits(JAVA_BACKEND_PATTERNS, text)
-    qa_hits = _word_hits(QA_TESTING_PATTERNS, text)
-    soft_hits = _word_hits(SOFTWARE_GENERAL_PATTERNS, text)
-    all_tech = sorted(set(java_hits + qa_hits + soft_hits))
+    if not career_hits and not skill_hits:
+        return 0, None, "Sin coincidencia con carrera ni habilidades del perfil"
 
-    if not all_tech:
-        return 0, None, "Sin coincidencia técnica TI/Software"
-
-    score = 35
+    score = 40
     matched_tags = []
 
-    if re.search(r"\b(practicante|pr[aá]cticas|becario|intern|trainee)\b", title_low):
-        score += 25
-        matched_tags.append("Nivel Prácticas/Trainee")
-    elif re.search(r"\b(junior|jr\.?|asistente|auxiliar|formaci[oó]n)\b", title_low):
+    # Coincidencia de nivel / tipo de contrato
+    contratos = [c.lower() for c in (cand.get("tiposContratoAceptados") or [])]
+    if any("prácticas" in c or "practicas" in c for c in contratos) and re.search(r"\b(practicante|pr[aá]cticas|becario|intern)\b", title_low):
+        score += 22
+        matched_tags.append("Nivel Prácticas")
+    elif any("junior" in c or "trainee" in c for c in contratos) and re.search(r"\b(junior|jr\.?|trainee|asistente|auxiliar)\b", title_low):
         score += 18
         matched_tags.append("Nivel Junior/Asistente")
+    elif any("semi" in c for c in contratos) and re.search(r"\b(semi[\s-]?senior|ssr|analista)\b", title_low):
+        score += 18
+        matched_tags.append("Nivel Semi Senior")
+    elif any("senior" in c or "lead" in c for c in contratos) and re.search(r"\b(senior|sr\.?|lead|jefe|gerente)\b", title_low):
+        score += 18
+        matched_tags.append("Nivel Senior/Lead")
 
-    is_public = any(pk in text for pk in PUBLIC_SECTOR_HINTS)
     if is_public:
-        score += 5
-        if re.search(r"\bpre[\s-]?profesional\b", text):
-            matched_tags.append("Sector Público (Estudios)")
-        else:
-            matched_tags.append("Sector Público")
+        score += 4
+        matched_tags.append("Sector Público")
 
-    # Puntos por coincidencias técnicas reales (máx +32) + bono si está en el título
-    score += min(32, len(all_tech) * 8)
-    title_core_tech = bool(
-        re.search(
-            r"\b(java|spring|backend|back[\s-]?end|qa|testing|tester|playwright|software|desarroll\w*|python|fullstack|full[\s-]?stack|ia|inteligencia\s+artificial)\b",
-            title_low,
-        )
-    )
-    if title_core_tech:
-        score += 8
+    # Bono por coincidencia en carrera (especialmente en el título)
+    if career_hits:
+        score += 16
+        if any(w in title_low for w in career_hits):
+            score += 10
+        matched_tags.extend(career_hits[:3])
 
-    matched_tags.extend(all_tech[:5])
+    # Bono por habilidades
+    if skill_hits:
+        score += min(24, len(skill_hits) * 8)
+        matched_tags.extend(skill_hits[:4])
 
-    # Clasificación precisa de CV
-    qa_in_title = bool(re.search(r"\b(qa|testing|tester|calidad|pruebas)\b", title_low))
-    java_in_title = bool(re.search(r"\b(java|spring|backend|back[\s-]?end|microservicios?)\b", title_low))
-    dev_in_title = bool(re.search(r"\b(desarroll\w*|software|program\w*|integraci[oó]n)\b", title_low))
-    ai_or_full_in_title = bool(re.search(r"\b(ia|inteligencia\s+artificial|bots?|rpa|full[\s-]?stack|python|datos|business\s+intelligence)\b", title_low))
-
-    if qa_in_title or (qa_hits and len(qa_hits) >= len(java_hits) and not ai_or_full_in_title):
-        cv_key = "qa_testing"
-    elif java_in_title or (java_hits and not ai_or_full_in_title) or (dev_in_title and not ai_or_full_in_title):
-        cv_key = "java_backend"
-    else:
-        cv_key = "software_freelance"
-
-    # Páginas índice multi-vacante (ej. ConvocatoriasDeTrabajo -> practicas.pe/convocatoria-*)
-    is_index_page = "practicas.pe/convocatoria-" in job.get("url", "").lower()
-    if is_index_page:
-        score = min(score, 72)
-        matched_tags.append("Listado multi-vacante")
-
-    return min(99, score), cv_key, ", ".join(matched_tags) if matched_tags else "Ingeniería de Software"
+    return min(99, score), default_cv, ", ".join(matched_tags) if matched_tags else (carrera_raw.title() or "Perfil General")
 
 
 def render_html_dashboard(report: dict, min_score: int = 55, tracker: dict | None = None) -> str:
@@ -495,6 +434,7 @@ def render_html_dashboard(report: dict, min_score: int = 55, tracker: dict | Non
     tracker_apps_json = json.dumps(tracker_apps, ensure_ascii=False).replace("</", "<\\/")
 
     cv_labels = {
+        "general": ("Perfil General", "badge-soft"),
         "java_backend": ("Java / Spring Boot", "badge-java"),
         "qa_testing": ("QA / Testing", "badge-qa"),
         "software_freelance": ("Software / Freelance", "badge-soft"),
@@ -803,11 +743,12 @@ def render_html_dashboard(report: dict, min_score: int = 55, tracker: dict | Non
 <body>
   <header>
     <div>
-      <h1> Radar de Vacantes </h1>
-      <div class="meta">Actualizado: {gen_at} · Filtro mínimo: &ge;{min_score}% · Cero tokens de navegador</div>
+      <h1>Radar de Vacantes</h1>
+      <div class="meta">Actualizado: {gen_at} · Filtro mínimo: &ge;{min_score}%</div>
+      <a href="/perfil" class="btn-ghost" style="display:inline-block;margin-top:8px;text-decoration:none;">⚙ Editar perfil / Nuevo escaneo</a>
     </div>
     <div class="kpis">
-      <div class="kpi"><strong>{raw_count}</strong><span>Escaneadas HTTP</span></div>
+      <div class="kpi"><strong>{raw_count}</strong><span>Analizadas</span></div>
       <div class="kpi"><strong id="visible-count">{qual_count}</strong><span>Visibles / Aptas</span></div>
       <div class="kpi"><strong id="picked-count">0</strong><span>Elegidas para postular</span></div>
       <div class="kpi"><strong id="applied-count">0</strong><span>Postulados</span></div>
@@ -815,26 +756,23 @@ def render_html_dashboard(report: dict, min_score: int = 55, tracker: dict | Non
   </header>
 
   <div class="toolbar" role="search">
-    <input id="q" class="search-input" type="search" placeholder="Filtrar por puesto, empresa, distrito, Java, SQL, QA...">
+    <input id="q" class="search-input" type="search" placeholder="Filtrar por puesto, empresa, distrito o palabra clave...">
     <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">Todas</button>
-    <button type="button" class="filter-btn" data-filter="java_backend" aria-pressed="false">Java / Backend</button>
-    <button type="button" class="filter-btn" data-filter="qa_testing" aria-pressed="false">QA / Testing</button>
-    <button type="button" class="filter-btn" data-filter="software_freelance" aria-pressed="false">Software / Freelance</button>
-    <button type="button" class="filter-btn" data-filter="picked" aria-pressed="false"> Elegidas</button>
+    <button type="button" class="filter-btn" data-filter="picked" aria-pressed="false">Elegidas</button>
     <button type="button" class="filter-btn" data-filter="applied" aria-pressed="false">✅ Postulados</button>
   </div>
 
   <div class="batch-bar" id="batch-bar">
     <div>
-      <strong>Postulación por Lote (`Flash`):</strong>
-      <code id="batch-prompt">Marca con ✓ las vacantes que te interesen para generar tu orden lista.</code>
+      <strong>Vacantes seleccionadas:</strong>
+      <code id="batch-prompt">Marca con ✓ las vacantes que te interesen para guardar o copiar tu lista.</code>
     </div>
-    <button type="button" id="copy-batch" class="btn-primary">Copiar orden de lote</button>
+    <button type="button" id="copy-batch" class="btn-primary">Copiar lista elegida</button>
   </div>
 
   <div tabindex="0" role="region" aria-labelledby="vacancies-caption" class="table-wrapper" id="main-table-wrap">
     <table>
-      <caption id="vacancies-caption">Vacantes filtradas para prácticas y puestos junior de Ingeniería de Software</caption>
+      <caption id="vacancies-caption">Vacantes filtradas según tu perfil configurado</caption>
       <thead>
         <tr>
           <th scope="col">ID / Puesto y Señales</th>
