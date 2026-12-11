@@ -31,7 +31,13 @@ TRACKER_PATH = DEPT_DIR / "postulaciones_tracker.json"
 OUT_DIR = DEPT_DIR / "output_postulaciones"
 
 
+import shutil
+
 def find_headless_browser() -> str:
+    for cmd in ("chromium", "chromium-browser", "google-chrome", "msedge"):
+        found = shutil.which(cmd)
+        if found:
+            return found
     candidates = [
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -40,7 +46,7 @@ def find_headless_browser() -> str:
     for path in candidates:
         if os.path.exists(path):
             return path
-    raise RuntimeError("No se encontró Microsoft Edge ni Google Chrome para exportar el PDF.")
+    raise RuntimeError("No se encontró Microsoft Edge, Google Chrome ni Chromium para exportar el PDF.")
 
 
 def slugify(text: str) -> str:
